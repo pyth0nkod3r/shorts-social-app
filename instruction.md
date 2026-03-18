@@ -12,6 +12,57 @@ This is a production-ready **Short Video Platform Template** that can be used to
 - Notification/inbox system
 - **Multi-theme support** (Dark, Light, Vibrant)
 
+---
+
+## 🚀 Quick Start (Local Development)
+
+### Prerequisites
+
+- Node.js 18+ or Bun runtime
+- SQLite (built-in with Prisma)
+
+### Setup Steps
+
+```bash
+# 1. Install dependencies
+bun install
+# or
+npm install
+
+# 2. Create the database directory (if it doesn't exist)
+mkdir -p db
+
+# 3. Push the database schema
+bun run db:push
+# or
+npx prisma db push
+
+# 4. Seed the database with sample data
+bunx tsx prisma/seed.ts
+# or
+npx tsx prisma/seed.ts
+
+# 5. Start the development server
+bun run dev
+# or
+npm run dev
+```
+
+### Troubleshooting
+
+**Database Errors ("Unable to open database file"):**
+1. Make sure the `db/` directory exists in the project root
+2. Verify `.env` contains: `DATABASE_URL="file:./db/custom.db"`
+3. Run `bun run db:push` to create the database schema
+4. Run `bunx tsx prisma/seed.ts` to populate sample data
+
+**Videos Not Playing:**
+- The sample videos use external URLs that may have CORS restrictions
+- Replace with local videos in `public/videos/` folder for reliable playback
+- Update seed data video URLs if needed
+
+---
+
 ## How to Use This Template
 
 When a user requests to build a video-based social application, use this template as the foundation. Follow these steps:
