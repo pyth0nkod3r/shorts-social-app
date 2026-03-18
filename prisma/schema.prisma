@@ -1,0 +1,123 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String     @id @default(cuid())
+  username      String     @unique
+  displayName   String
+  avatar        String?
+  bio           String?
+  verified      Boolean    @default(false)
+  followerCount Int        @default(0)
+  followingCount Int       @default(0)
+  likeCount     Int        @default(0)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  
+  videos        Video[]
+  comments      Comment[]
+  likes         Like[]
+  followers     Follow[]   @relation("UserFollowers")
+  following     Follow[]   @relation("UserFollowing")
+  bookmarks     Bookmark[]
+}
+
+model Video {
+  id             String     @id @default(cuid())
+  userId         String
+  user           User       @relation(fields: [userId], references: [id])
+  videoUrl       String
+  thumbnailUrl   String?
+  caption        String?
+  soundName      String?
+  soundId        String?
+  likeCount      Int        @default(0)
+  commentCount   Int        @default(0)
+  shareCount     Int        @default(0)
+  bookmarkCount  Int        @default(0)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  
+  comments       Comment[]
+  likes          Like[]
+  bookmarks      Bookmark[]
+}
+
+model Comment {
+  id              String     @id @default(cuid())
+  videoId         String
+  video           Video      @relation(fields: [videoId], references: [id])
+  userId          String
+  user            User       @relation(fields: [userId], references: [id])
+  content         String
+  likeCount       Int        @default(0)
+  parentCommentId String?
+  parentComment   Comment?   @relation("CommentReplies", fields: [parentCommentId], references: [id])
+  replies         Comment[]  @relation("CommentReplies")
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  videoId   String
+  video     Video    @relation(fields: [videoId], references: [id])
+  createdAt DateTime @default(now())
+  
+  @@unique([userId, videoId])
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  follower    User     @relation("UserFollowers", fields: [followerId], references: [id])
+  followingId String
+  following   User     @relation("UserFollowing", fields: [followingId], references: [id])
+  createdAt   DateTime @default(now())
+  
+  @@unique([followerId, followingId])
+}
+
+model Sound {
+  id         String   @id @default(cuid())
+  name       String
+  artist     String?
+  audioUrl   String?
+  videoCount Int      @default(0)
+  coverUrl   String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  videoId   String
+  video     Video    @relation(fields: [videoId], references: [id])
+  createdAt DateTime @default(now())
+  
+  @@unique([userId, videoId])
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String   // 'like', 'comment', 'follow', 'mention'
+  fromUserId  String?
+  videoId     String?
+  commentId   String?
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
