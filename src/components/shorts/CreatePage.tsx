@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Camera, 
@@ -11,10 +11,15 @@ import {
   Gauge,
   X,
   ChevronDown,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Check,
+  Video,
+  Upload
 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useAppStore } from '@/lib/store';
 
 const filters = [
   { id: 'normal', name: 'Normal' },
@@ -33,25 +38,74 @@ const speedOptions = [
 ];
 
 export function CreatePage() {
+  const { setCurrentTab } = useAppStore();
   const [showFilters, setShowFilters] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState('normal');
   const [selectedSpeed, setSelectedSpeed] = useState('1');
   const [isRecording, setIsRecording] = useState(false);
   const [timer, setTimer] = useState(0);
+  const [duration, setDuration] = useState('60s');
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [caption, setCaption] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleClose = () => {
+    if (isRecording) {
+      // Stop recording
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      setIsRecording(false);
+      setTimer(0);
+    }
+    setCurrentTab('home');
+  };
 
   const handleCapture = () => {
-    setIsRecording(!isRecording);
-    if (!isRecording) {
-      // Start recording simulation
-      const interval = setInterval(() => {
-        setTimer(t => t + 1);
+    if (isRecording) {
+      // Stop recording
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      setIsRecording(false);
+      // Could show preview modal here
+    } else {
+      // Start recording
+      setIsRecording(true);
+      const maxDuration = duration === '15s' ? 15 : duration === '60s' ? 60 : 180;
+      timerRef.current = setInterval(() => {
+        setTimer(t => {
+          if (t >= maxDuration) {
+            if (timerRef.current) clearInterval(timerRef.current);
+            setIsRecording(false);
+            return 0;
+          }
+          return t + 1;
+        });
       }, 1000);
-      setTimeout(() => {
-        clearInterval(interval);
-        setIsRecording(false);
-        setTimer(0);
-      }, 15000);
     }
+  };
+
+  const handleUpload = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setShowUploadModal(true);
+      // Handle file upload logic here
+    }
+  };
+
+  const handlePost = () => {
+    // Handle posting logic
+    setShowUploadModal(false);
+    setCaption('');
+    setCurrentTab('home');
   };
 
   const formatTime = (seconds: number) => {
@@ -90,7 +144,7 @@ export function CreatePage() {
 
       {/* Top Controls */}
       <div className="absolute top-14 left-0 right-0 flex items-center justify-between px-4 z-10">
-        <button className="text-vp-text">
+        <button onClick={handleClose} className="text-vp-text hover:text-vp-primary transition-colors">
           <X className="w-6 h-6" />
         </button>
         
@@ -171,9 +225,12 @@ export function CreatePage() {
           </button>
 
           {/* Upload */}
-          <button className="flex flex-col items-center text-vp-text">
+          <button 
+            onClick={handleUpload}
+            className="flex flex-col items-center text-vp-text hover:text-vp-primary transition-colors"
+          >
             <div className="w-10 h-10 rounded-full bg-vp-surface/50 flex items-center justify-center mb-1">
-              <ImageIcon className="w-5 h-5" />
+              <Upload className="w-5 h-5" />
             </div>
             <span className="text-xs">Upload</span>
           </button>
@@ -181,12 +238,16 @@ export function CreatePage() {
 
         {/* Duration Options */}
         <div className="flex items-center justify-center gap-6 mt-6">
-          {['15s', '60s', '3m'].map(duration => (
+          {['15s', '60s', '3m'].map(d => (
             <button
-              key={duration}
-              className="text-vp-text-muted text-sm hover:text-vp-text transition-colors"
+              key={d}
+              onClick={() => setDuration(d)}
+              className={cn(
+                'text-sm font-medium transition-colors',
+                duration === d ? 'text-vp-primary' : 'text-vp-text-muted hover:text-vp-text'
+              )}
             >
-              {duration}
+              {d}
             </button>
           ))}
         </div>
@@ -240,6 +301,65 @@ export function CreatePage() {
                   ))}
                 </div>
               </ScrollArea>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Hidden file input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="video/*"
+        onChange={handleFileSelect}
+        className="hidden"
+      />
+
+      {/* Upload Modal */}
+      <AnimatePresence>
+        {showUploadModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 bg-vp-bg/95 z-40 flex flex-col"
+          >
+            <div className="flex items-center justify-between p-4 border-b border-vp-border">
+              <button onClick={() => setShowUploadModal(false)} className="text-vp-text">
+                <X className="w-6 h-6" />
+              </button>
+              <h2 className="text-vp-text font-medium">New Post</h2>
+              <button 
+                onClick={handlePost}
+                className="text-vp-primary font-medium hover:text-vp-primary-hover"
+              >
+                Post
+              </button>
+            </div>
+
+            <div className="flex-1 p-4">
+              <div className="aspect-[9/12] bg-vp-surface rounded-lg flex items-center justify-center mb-4">
+                <Video className="w-16 h-16 text-vp-text-muted" />
+              </div>
+
+              <textarea
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                placeholder="Write a caption..."
+                className="w-full bg-vp-surface border border-vp-border rounded-lg p-3 text-vp-text placeholder:text-vp-text-muted resize-none focus:outline-none focus:ring-2 focus:ring-vp-primary"
+                rows={3}
+              />
+
+              <div className="mt-4 space-y-3">
+                <button className="flex items-center gap-3 w-full p-3 rounded-lg bg-vp-surface hover:bg-vp-surface/80">
+                  <Music className="w-5 h-5 text-vp-text" />
+                  <span className="text-vp-text">Add Sound</span>
+                </button>
+                <button className="flex items-center gap-3 w-full p-3 rounded-lg bg-vp-surface hover:bg-vp-surface/80">
+                  <Sparkles className="w-5 h-5 text-vp-text" />
+                  <span className="text-vp-text">Add Effects</span>
+                </button>
+              </div>
             </div>
           </motion.div>
         )}
